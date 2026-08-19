@@ -1,0 +1,21 @@
+# Render blueprint: web service + managed Postgres (both on free plans).
+# Migrations run on every boot; the runner is a no-op when up to date.
+services:
+  - type: web
+    name: mentions-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/db/migrate.js && node dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mentions-db
+          property: connectionString
+
+databases:
+  - name: mentions-db
+    plan: free
+    databaseName: mentions
+    user: mentions
