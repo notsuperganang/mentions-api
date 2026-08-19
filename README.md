@@ -7,6 +7,13 @@ endpoint, a search endpoint, and a stats endpoint over messy real-world
 **Stack:** Node.js + TypeScript (strict), Express 5, raw SQL via `pg`
 (no ORM), PostgreSQL 17, Vitest + Supertest.
 
+**Live deployment:** <https://mentions-api.onrender.com> — already
+seeded; try [the dashboard](https://mentions-api.onrender.com),
+[`/mentions?q=ringgit`](https://mentions-api.onrender.com/mentions?q=ringgit)
+or [`/mentions/stats?group_by=day`](https://mentions-api.onrender.com/mentions/stats?group_by=day).
+It runs on Render's free tier, which sleeps after inactivity — the
+first request after a gap can take 30–60 seconds.
+
 - [How to run it](#how-to-run-it)
 - [API](#api)
 - [Schema and why it's modelled this way](#schema-and-why-its-modelled-this-way)
