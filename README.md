@@ -202,7 +202,10 @@ production these would go to a dead-letter queue instead.
 
 ## Time spent
 
-_~X hours across N sessions — fill in before submitting._
+About 8 hours across 3 sessions: an initial session reading the brief
+and the seed data and designing the schema and duplicate rule, a main
+build session (migration, normalisation, endpoints, tests, dashboard),
+and a final session for deployment and README polish.
 
 ## With another week, I would…
 
