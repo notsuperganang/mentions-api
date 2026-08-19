@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mentions Dashboard</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1f2430; --muted: #6b7280;
+    --accent: #2563eb; --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .panel {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; margin-bottom: 16px;
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filters input, .filters select {
+    padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+    font: inherit; background: #fff; color: inherit;
+  }
+  .filters input[type="search"] { flex: 1; min-width: 180px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .charts { grid-template-columns: 1fr; } }
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 34px; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .bar-label { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+  .bar-track { background: var(--bg); border-radius: 4px; height: 18px; }
+  .bar-fill { background: var(--accent); border-radius: 4px; height: 100%; min-width: 2px; }
+  .bar-count { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .mention { padding: 12px 0; border-top: 1px solid var(--border); }
+  .mention:first-child { border-top: 0; }
+  .mention h3 { font-size: 15px; margin: 0 0 2px; }
+  .mention h3 a { color: var(--accent); text-decoration: none; }
+  .mention h3 a:hover { text-decoration: underline; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .meta .source { font-weight: 600; color: var(--text); }
+  .content { margin: 4px 0 0; font-size: 14px; }
+  .pager { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+  .pager button {
+    padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px;
+    background: #fff; font: inherit; cursor: pointer;
+  }
+  .pager button:disabled { opacity: .4; cursor: default; }
+  .empty { color: var(--muted); padding: 12px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mentions Dashboard</h1>
+  <p class="sub">Read-only view over <code>/mentions</code> and <code>/mentions/stats</code>.</p>
+
+  <div class="panel charts-panel">
+    <div class="charts">
+      <div><h2>Mentions by source</h2><div id="chart-source"></div></div>
+      <div><h2>Mentions by day</h2><div id="chart-day"></div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search title and content…">
+      <select id="source"><option value="">All sources</option></select>
+      <input id="from" type="date" title="From">
+      <input id="to" type="date" title="To">
+    </div>
+    <div id="results"></div>
+    <div class="pager">
+      <button id="prev">Prev</button>
+      <span id="page-info" class="meta"></span>
+      <button id="next">Next</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const LIMIT = 10;
+let offset = 0;
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function barChart(container, rows) {
+  container.replaceChildren();
+  if (!rows.length) { container.append(el("div", "empty", "No data yet — run the seed script.")); return; }
+  const max = Math.max(...rows.map((r) => r.count));
+  for (const r of rows) {
+    const row = el("div", "bar-row");
+    row.append(el("div", "bar-label", r.label));
+    const track = el("div", "bar-track");
+    const fill = el("div", "bar-fill");
+    fill.style.width = (r.count / max * 100) + "%";
+    track.append(fill);
+    row.append(track, el("div", "bar-count", String(r.count)));
+    container.append(row);
+  }
+}
+
+async function loadStats() {
+  const [bySource, byDay] = await Promise.all([
+    fetch("/mentions/stats?group_by=source").then((r) => r.json()),
+    fetch("/mentions/stats?group_by=day").then((r) => r.json()),
+  ]);
+  barChart($("chart-source"), bySource.data.map((r) => ({ label: r.source, count: r.count })));
+  const dayRows = byDay.data.map((r) => ({ label: r.day, count: r.count }));
+  if (byDay.unknownDates) dayRows.push({ label: "unknown", count: byDay.unknownDates });
+  barChart($("chart-day"), dayRows);
+
+  for (const r of bySource.data) {
+    const opt = el("option", "", r.source);
+    opt.value = r.source;
+    $("source").append(opt);
+  }
+}
+
+async function loadMentions() {
+  const params = new URLSearchParams({ limit: LIMIT, offset });
+  if ($("q").value.trim()) params.set("q", $("q").value.trim());
+  if ($("source").value) params.set("source", $("source").value);
+  if ($("from").value) params.set("from", $("from").value);
+  if ($("to").value) params.set("to", $("to").value);
+
+  const res = await fetch("/mentions?" + params);
+  const { data, meta } = await res.json();
+
+  const results = $("results");
+  results.replaceChildren();
+  if (!data.length) results.append(el("div", "empty", "No mentions match."));
+  for (const m of data) {
+    const item = el("div", "mention");
+    const h3 = el("h3");
+    const a = el("a", "", m.title || "(untitled post)");
+    a.href = m.url; a.target = "_blank"; a.rel = "noopener";
+    h3.append(a);
+    const meta_ = el("div", "meta");
+    const source = el("span", "source", m.source);
+    const rest = ` · ${m.author ?? "unknown author"} · ${m.published_at ? m.published_at.slice(0, 10) : "no date"} · engagement ${m.engagement}`;
+    meta_.append(source, document.createTextNode(rest));
+    item.append(h3, meta_, el("p", "content", m.content));
+    results.append(item);
+  }
+
+  $("page-info").textContent = meta.total
+    ? `${meta.offset + 1}–${Math.min(meta.offset + LIMIT, meta.total)} of ${meta.total}`
+    : "0 results";
+  $("prev").disabled = offset === 0;
+  $("next").disabled = offset + LIMIT >= meta.total;
+}
+
+let debounce;
+function refresh() { offset = 0; loadMentions(); }
+$("q").addEventListener("input", () => { clearTimeout(debounce); debounce = setTimeout(refresh, 250); });
+for (const id of ["source", "from", "to"]) $(id).addEventListener("change", refresh);
+$("prev").addEventListener("click", () => { offset = Math.max(0, offset - LIMIT); loadMentions(); });
+$("next").addEventListener("click", () => { offset += LIMIT; loadMentions(); });
+
+loadStats();
+loadMentions();
+</script>
+</body>
+</html>
