@@ -1,0 +1,470 @@
+{
+  "info": {
+    "_postman_id": "237c9a02-ba13-490c-99b0-2c3b2966fbaf",
+    "name": "Mentions API",
+    "description": "Bulk ingest, search and stats over messy media-mention data.\n\nSwitch environment (Local / Production) to point every request at http://localhost:3000 or https://mentions-api.onrender.com. Every request has a Tests tab that checks status code and, where relevant, the exact behaviour being demonstrated (idempotency, dedup counts, sort order, validation errors).\n\nRecommended run order top to bottom: Health -> Ingest -> Search -> Stats.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('reports ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Ingest (bulk)",
+      "item": [
+        {
+          "name": "1. POST bulk - first ingest (13 rows expected)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('received all 15 records', () => pm.expect(body.received).to.eql(15));",
+                  "pm.test('13 rows inserted (2 collapsed as duplicates)', () => pm.expect(body.inserted).to.eql(13));",
+                  "pm.test('nothing rejected', () => pm.expect(body.rejected).to.have.lengthOf(0));",
+                  "console.log('deduplicatedInBatch:', body.deduplicatedInBatch, '(str-99120 x2 + nst-40021, same canonical URL)');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "[\n  {\n    \"external_id\": \"str-99120\",\n    \"source\": \"The Star\",\n    \"title\": \"Ringgit strengthens against US dollar in early trade\",\n    \"content\": \"<p>The ringgit opened higher against the greenback on Monday, buoyed by&nbsp;improved sentiment.</p>\",\n    \"url\": \"https://www.thestar.com.my/business/2026/08/10/ringgit-strengthens\",\n    \"author\": \"Aisyah Rahman\",\n    \"published_at\": \"2026-08-10T08:15:00Z\",\n    \"engagement\": 412\n  },\n  {\n    \"external_id\": \"str-99120\",\n    \"source\": \"The Star\",\n    \"title\": \"Ringgit strengthens against US dollar in early trade\",\n    \"content\": \"<p>The ringgit opened higher against the greenback on Monday, buoyed by&nbsp;improved sentiment.</p>\",\n    \"url\": \"https://www.thestar.com.my/business/2026/08/10/ringgit-strengthens\",\n    \"author\": \"Aisyah Rahman\",\n    \"published_at\": \"2026-08-10T08:15:00Z\",\n    \"engagement\": 415\n  },\n  {\n    \"external_id\": \"nst-40021\",\n    \"source\": \"thestar\",\n    \"title\": \"Ringgit Strengthens Against US Dollar In Early Trade\",\n    \"content\": \"The ringgit opened higher against the greenback on Monday.\",\n    \"url\": \"https://www.thestar.com.my/business/2026/08/10/ringgit-strengthens\",\n    \"author\": null,\n    \"published_at\": \"2026-08-10 08:20:00\",\n    \"engagement\": \"1,204\"\n  },\n  {\n    \"external_id\": \"nst-40088\",\n    \"source\": \"New Straits Times\",\n    \"title\": \"MRT Line 3 construction hits 40% completion\",\n    \"content\": \"<div class=\\\"article\\\">Works on the MRT3 Circle Line have reached 40 per cent, said the transport minister.</div>\",\n    \"url\": \"https://www.nst.com.my/news/nation/2026/08/mrt3-40-percent\",\n    \"author\": \"Hafiz Ismail\",\n    \"published_at\": 1786435200,\n    \"engagement\": 88\n  },\n  {\n    \"external_id\": \"tw-8812340091\",\n    \"source\": \"twitter\",\n    \"title\": null,\n    \"content\": \"MRT3 at 40%?? believe it when I see it \\ud83d\\ude02 #KLtraffic\",\n    \"url\": \"https://twitter.com/klcommuter/status/8812340091\",\n    \"author\": \"@klcommuter\",\n    \"published_at\": \"2026-08-11T14:02:33+08:00\",\n    \"engagement\": 2310\n  },\n  {\n    \"external_id\": \"mkn-1201\",\n    \"source\": \"Malaysiakini\",\n    \"title\": \"Analysts split on second-half GDP outlook\",\n    \"content\": \"Economists remain divided on whether growth will hold through Q4, citing external demand risks.\",\n    \"url\": \"https://www.malaysiakini.com/news/1201\",\n    \"author\": \"Tan Wei Ming\",\n    \"published_at\": null,\n    \"engagement\": 156\n  },\n  {\n    \"external_id\": \"mkn-1202\",\n    \"source\": \"malaysiakini \",\n    \"title\": \"Analysts split on second half GDP outlook\",\n    \"content\": \"Economists remain divided on whether growth will hold through Q4, citing external demand risks.\",\n    \"url\": \"https://www.malaysiakini.com/news/1202\",\n    \"author\": \"Tan Wei Ming\",\n    \"published_at\": \"11/08/2026\",\n    \"engagement\": 149\n  },\n  {\n    \"external_id\": \"str-99341\",\n    \"source\": \"The Star\",\n    \"title\": \"Bank Negara holds OPR at 2.75%\",\n    \"content\": \"<p>Bank Negara Malaysia kept the overnight policy rate unchanged, citing &quot;balanced&quot; risks to inflation.</p>\",\n    \"url\": \"https://www.thestar.com.my/business/2026/08/12/bnm-opr-hold\",\n    \"author\": \"Aisyah Rahman\",\n    \"published_at\": \"2026-08-12T15:00:00Z\",\n    \"engagement\": 907\n  },\n  {\n    \"external_id\": \"fb_772341\",\n    \"source\": \"Facebook\",\n    \"title\": \"\",\n    \"content\": \"OPR kekal 2.75% \\u2014 apa maksudnya untuk pinjaman rumah anda? Baca penuh di pautan.\",\n    \"url\": \"https://facebook.com/finmy/posts/772341\",\n    \"author\": \"Finance MY\",\n    \"published_at\": \"2026-08-12T23:45:10+08:00\",\n    \"engagement\": \"3,402\"\n  },\n  {\n    \"external_id\": \"nst-40130\",\n    \"source\": \"New Straits Times\",\n    \"title\": \"Flash floods hit parts of Klang Valley\",\n    \"content\": \"<p>Several roads in Shah Alam were impassable after two hours of heavy rain.</p><script>alert(1)</script>\",\n    \"url\": \"https://www.nst.com.my/news/nation/2026/08/klang-valley-floods\",\n    \"author\": \"Hafiz Ismail\",\n    \"published_at\": \"2026-08-13T11:20:00Z\",\n    \"engagement\": 1875\n  },\n  {\n    \"external_id\": \"tw-8812995512\",\n    \"source\": \"TWITTER\",\n    \"title\": null,\n    \"content\": \"Banjir kilat lagi di Shah Alam. Every single year. #banjir\",\n    \"url\": \"https://twitter.com/wargasa/status/8812995512\",\n    \"author\": \"@wargasa\",\n    \"published_at\": \"2026-08-13T19:41:00+08:00\",\n    \"engagement\": 640\n  },\n  {\n    \"external_id\": \"mkn-1240\",\n    \"source\": \"Malaysiakini\",\n    \"title\": \"Opinion: The flood problem is a planning problem\",\n    \"content\": \"Long-form piece arguing that drainage capacity in the Klang Valley has not kept pace with development approvals. It runs through two decades of master plans, permit data, and the repeated failure to enforce retention pond requirements on new commercial developments across three state administrations.\",\n    \"url\": \"https://www.malaysiakini.com/columns/1240\",\n    \"author\": \"Dr. Sharifah Lim\",\n    \"published_at\": \"2026-08-14T02:00:00Z\",\n    \"engagement\": 512\n  },\n  {\n    \"external_id\": \"str-99502\",\n    \"source\": \"The Star\",\n    \"title\": \"Tourism arrivals up 12% year-on-year\",\n    \"content\": \"<p>Malaysia recorded 2.4 million international arrivals in July.</p>\",\n    \"url\": \"https://www.thestar.com.my/news/2026/08/15/tourism-arrivals-july\",\n    \"author\": null,\n    \"published_at\": \"2026-08-15T09:00:00Z\",\n    \"engagement\": 233\n  },\n  {\n    \"external_id\": \"ig_55120\",\n    \"source\": \"instagram\",\n    \"title\": null,\n    \"content\": \"Langkawi in July hits different \\u2600\\ufe0f\\ud83c\\uddf2\\ud83c\\uddfe\",\n    \"url\": \"https://instagram.com/p/55120\",\n    \"author\": \"@travelmy\",\n    \"published_at\": \"2026-08-15T13:30:00+08:00\",\n    \"engagement\": 9821\n  },\n  {\n    \"external_id\": \"nst-40199\",\n    \"source\": \"New Straits Times\",\n    \"title\": \"Tourism arrivals up 12 per cent year-on-year\",\n    \"content\": \"Malaysia recorded 2.4 million international arrivals in July, said Tourism Malaysia.\",\n    \"url\": \"https://www.nst.com.my/news/nation/2026/08/tourism-arrivals-july\",\n    \"author\": \"Bernama\",\n    \"published_at\": \"2026-08-15T09:45:00Z\",\n    \"engagement\": 61\n  }\n]"
+            },
+            "url": { "raw": "{{baseUrl}}/internal/mentions/bulk", "host": ["{{baseUrl}}"], "path": ["internal", "mentions", "bulk"] },
+            "description": "Full seed_mentions.json payload (15 raw, messy records). Run this once, then run request #2 with the exact same body to see idempotency."
+          },
+          "response": []
+        },
+        {
+          "name": "2. POST bulk - repeat same payload (idempotency check)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('THE key assertion: 0 new rows inserted on repeat POST', () => pm.expect(body.inserted).to.eql(0));",
+                  "pm.test('all 13 existing rows updated instead', () => pm.expect(body.updated).to.eql(13));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "[\n  {\n    \"external_id\": \"str-99120\",\n    \"source\": \"The Star\",\n    \"title\": \"Ringgit strengthens against US dollar in early trade\",\n    \"content\": \"<p>The ringgit opened higher against the greenback on Monday, buoyed by&nbsp;improved sentiment.</p>\",\n    \"url\": \"https://www.thestar.com.my/business/2026/08/10/ringgit-strengthens\",\n    \"author\": \"Aisyah Rahman\",\n    \"published_at\": \"2026-08-10T08:15:00Z\",\n    \"engagement\": 412\n  },\n  {\n    \"external_id\": \"str-99120\",\n    \"source\": \"The Star\",\n    \"title\": \"Ringgit strengthens against US dollar in early trade\",\n    \"content\": \"<p>The ringgit opened higher against the greenback on Monday, buoyed by&nbsp;improved sentiment.</p>\",\n    \"url\": \"https://www.thestar.com.my/business/2026/08/10/ringgit-strengthens\",\n    \"author\": \"Aisyah Rahman\",\n    \"published_at\": \"2026-08-10T08:15:00Z\",\n    \"engagement\": 415\n  },\n  {\n    \"external_id\": \"nst-40021\",\n    \"source\": \"thestar\",\n    \"title\": \"Ringgit Strengthens Against US Dollar In Early Trade\",\n    \"content\": \"The ringgit opened higher against the greenback on Monday.\",\n    \"url\": \"https://www.thestar.com.my/business/2026/08/10/ringgit-strengthens\",\n    \"author\": null,\n    \"published_at\": \"2026-08-10 08:20:00\",\n    \"engagement\": \"1,204\"\n  },\n  {\n    \"external_id\": \"nst-40088\",\n    \"source\": \"New Straits Times\",\n    \"title\": \"MRT Line 3 construction hits 40% completion\",\n    \"content\": \"<div class=\\\"article\\\">Works on the MRT3 Circle Line have reached 40 per cent, said the transport minister.</div>\",\n    \"url\": \"https://www.nst.com.my/news/nation/2026/08/mrt3-40-percent\",\n    \"author\": \"Hafiz Ismail\",\n    \"published_at\": 1786435200,\n    \"engagement\": 88\n  },\n  {\n    \"external_id\": \"tw-8812340091\",\n    \"source\": \"twitter\",\n    \"title\": null,\n    \"content\": \"MRT3 at 40%?? believe it when I see it \\ud83d\\ude02 #KLtraffic\",\n    \"url\": \"https://twitter.com/klcommuter/status/8812340091\",\n    \"author\": \"@klcommuter\",\n    \"published_at\": \"2026-08-11T14:02:33+08:00\",\n    \"engagement\": 2310\n  },\n  {\n    \"external_id\": \"mkn-1201\",\n    \"source\": \"Malaysiakini\",\n    \"title\": \"Analysts split on second-half GDP outlook\",\n    \"content\": \"Economists remain divided on whether growth will hold through Q4, citing external demand risks.\",\n    \"url\": \"https://www.malaysiakini.com/news/1201\",\n    \"author\": \"Tan Wei Ming\",\n    \"published_at\": null,\n    \"engagement\": 156\n  },\n  {\n    \"external_id\": \"mkn-1202\",\n    \"source\": \"malaysiakini \",\n    \"title\": \"Analysts split on second half GDP outlook\",\n    \"content\": \"Economists remain divided on whether growth will hold through Q4, citing external demand risks.\",\n    \"url\": \"https://www.malaysiakini.com/news/1202\",\n    \"author\": \"Tan Wei Ming\",\n    \"published_at\": \"11/08/2026\",\n    \"engagement\": 149\n  },\n  {\n    \"external_id\": \"str-99341\",\n    \"source\": \"The Star\",\n    \"title\": \"Bank Negara holds OPR at 2.75%\",\n    \"content\": \"<p>Bank Negara Malaysia kept the overnight policy rate unchanged, citing &quot;balanced&quot; risks to inflation.</p>\",\n    \"url\": \"https://www.thestar.com.my/business/2026/08/12/bnm-opr-hold\",\n    \"author\": \"Aisyah Rahman\",\n    \"published_at\": \"2026-08-12T15:00:00Z\",\n    \"engagement\": 907\n  },\n  {\n    \"external_id\": \"fb_772341\",\n    \"source\": \"Facebook\",\n    \"title\": \"\",\n    \"content\": \"OPR kekal 2.75% \\u2014 apa maksudnya untuk pinjaman rumah anda? Baca penuh di pautan.\",\n    \"url\": \"https://facebook.com/finmy/posts/772341\",\n    \"author\": \"Finance MY\",\n    \"published_at\": \"2026-08-12T23:45:10+08:00\",\n    \"engagement\": \"3,402\"\n  },\n  {\n    \"external_id\": \"nst-40130\",\n    \"source\": \"New Straits Times\",\n    \"title\": \"Flash floods hit parts of Klang Valley\",\n    \"content\": \"<p>Several roads in Shah Alam were impassable after two hours of heavy rain.</p><script>alert(1)</script>\",\n    \"url\": \"https://www.nst.com.my/news/nation/2026/08/klang-valley-floods\",\n    \"author\": \"Hafiz Ismail\",\n    \"published_at\": \"2026-08-13T11:20:00Z\",\n    \"engagement\": 1875\n  },\n  {\n    \"external_id\": \"tw-8812995512\",\n    \"source\": \"TWITTER\",\n    \"title\": null,\n    \"content\": \"Banjir kilat lagi di Shah Alam. Every single year. #banjir\",\n    \"url\": \"https://twitter.com/wargasa/status/8812995512\",\n    \"author\": \"@wargasa\",\n    \"published_at\": \"2026-08-13T19:41:00+08:00\",\n    \"engagement\": 640\n  },\n  {\n    \"external_id\": \"mkn-1240\",\n    \"source\": \"Malaysiakini\",\n    \"title\": \"Opinion: The flood problem is a planning problem\",\n    \"content\": \"Long-form piece arguing that drainage capacity in the Klang Valley has not kept pace with development approvals. It runs through two decades of master plans, permit data, and the repeated failure to enforce retention pond requirements on new commercial developments across three state administrations.\",\n    \"url\": \"https://www.malaysiakini.com/columns/1240\",\n    \"author\": \"Dr. Sharifah Lim\",\n    \"published_at\": \"2026-08-14T02:00:00Z\",\n    \"engagement\": 512\n  },\n  {\n    \"external_id\": \"str-99502\",\n    \"source\": \"The Star\",\n    \"title\": \"Tourism arrivals up 12% year-on-year\",\n    \"content\": \"<p>Malaysia recorded 2.4 million international arrivals in July.</p>\",\n    \"url\": \"https://www.thestar.com.my/news/2026/08/15/tourism-arrivals-july\",\n    \"author\": null,\n    \"published_at\": \"2026-08-15T09:00:00Z\",\n    \"engagement\": 233\n  },\n  {\n    \"external_id\": \"ig_55120\",\n    \"source\": \"instagram\",\n    \"title\": null,\n    \"content\": \"Langkawi in July hits different \\u2600\\ufe0f\\ud83c\\uddf2\\ud83c\\uddfe\",\n    \"url\": \"https://instagram.com/p/55120\",\n    \"author\": \"@travelmy\",\n    \"published_at\": \"2026-08-15T13:30:00+08:00\",\n    \"engagement\": 9821\n  },\n  {\n    \"external_id\": \"nst-40199\",\n    \"source\": \"New Straits Times\",\n    \"title\": \"Tourism arrivals up 12 per cent year-on-year\",\n    \"content\": \"Malaysia recorded 2.4 million international arrivals in July, said Tourism Malaysia.\",\n    \"url\": \"https://www.nst.com.my/news/nation/2026/08/tourism-arrivals-july\",\n    \"author\": \"Bernama\",\n    \"published_at\": \"2026-08-15T09:45:00Z\",\n    \"engagement\": 61\n  }\n]"
+            },
+            "url": { "raw": "{{baseUrl}}/internal/mentions/bulk", "host": ["{{baseUrl}}"], "path": ["internal", "mentions", "bulk"] },
+            "description": "Byte-for-byte the same body as request #1. This is the core requirement of the whole assessment: posting the same payload twice must not create duplicate rows."
+          },
+          "response": []
+        },
+        {
+          "name": "3. POST bulk - one bad record (rejected, not fatal)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200 (bad record does not fail the whole request)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('the record is reported as rejected', () => pm.expect(body.rejected).to.have.lengthOf(1));",
+                  "pm.test('nothing was inserted for it', () => pm.expect(body.inserted).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "[\n  {\n    \"external_id\": \"bad-1\",\n    \"source\": \"Some Blog\"\n  }\n]"
+            },
+            "url": { "raw": "{{baseUrl}}/internal/mentions/bulk", "host": ["{{baseUrl}}"], "path": ["internal", "mentions", "bulk"] },
+            "description": "Missing required fields (url, content). Demonstrates per-record validation: this one record is rejected but does not 500 the whole batch."
+          },
+          "response": []
+        },
+        {
+          "name": "4. POST bulk - non-array body (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"not\": \"an array\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/internal/mentions/bulk", "host": ["{{baseUrl}}"], "path": ["internal", "mentions", "bulk"] },
+            "description": "The endpoint requires a top-level JSON array. An object body is rejected outright with 400."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Search (GET /mentions)",
+      "item": [
+        {
+          "name": "List all (default pagination)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('meta has default limit 20 / offset 0', () => {",
+                  "  pm.expect(body.meta.limit).to.eql(20);",
+                  "  pm.expect(body.meta.offset).to.eql(0);",
+                  "});",
+                  "pm.test('sorted published_at DESC NULLS LAST', () => {",
+                  "  const dates = body.data.map(r => r.published_at).filter(d => d !== null);",
+                  "  const sorted = [...dates].sort().reverse();",
+                  "  pm.expect(dates).to.eql(sorted);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/mentions", "host": ["{{baseUrl}}"], "path": ["mentions"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Search by keyword (q=ringgit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('finds exactly the merged ringgit article', () => pm.expect(body.meta.total).to.eql(1));",
+                  "pm.test('title matches ringgit', () => pm.expect(body.data[0].title.toLowerCase()).to.include('ringgit'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mentions?q=ringgit",
+              "host": ["{{baseUrl}}"],
+              "path": ["mentions"],
+              "query": [{ "key": "q", "value": "ringgit" }]
+            },
+            "description": "Case-insensitive substring match across title and content. This one article was ingested 3 times under 2 different sources/ids and collapsed into a single row - proof the dedup rule worked, visible from the search side."
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by source (source=The Star)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('3 rows for The Star', () => pm.expect(body.meta.total).to.eql(3));",
+                  "pm.test('every row has canonical source name', () => {",
+                  "  body.data.forEach(r => pm.expect(r.source).to.eql('The Star'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mentions?source=The Star",
+              "host": ["{{baseUrl}}"],
+              "path": ["mentions"],
+              "query": [{ "key": "source", "value": "The Star" }]
+            },
+            "description": "Matches on the canonical source name, case-insensitively. Try source=thestar (no space, no capitals) too - it matches the same rows because of source aliasing at ingest time."
+          },
+          "response": []
+        },
+        {
+          "name": "Date range (from/to, inclusive)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('3 rows between 13 and 14 Aug', () => pm.expect(body.meta.total).to.eql(3));",
+                  "body.data.forEach(r => {",
+                  "  pm.test(`row ${r.id} published_at within range`, () => {",
+                  "    pm.expect(r.published_at >= '2026-08-13').to.be.true;",
+                  "    pm.expect(r.published_at < '2026-08-15').to.be.true;",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mentions?from=2026-08-13&to=2026-08-14",
+              "host": ["{{baseUrl}}"],
+              "path": ["mentions"],
+              "query": [
+                { "key": "from", "value": "2026-08-13" },
+                { "key": "to", "value": "2026-08-14" }
+              ]
+            },
+            "description": "Both bounds are inclusive. A date-only `to` covers the WHOLE day (23:59:59.999Z), so an article published late on the 14th is still included."
+          },
+          "response": []
+        },
+        {
+          "name": "Pagination (limit=5, offset=5)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns page 2 of 5', () => {",
+                  "  pm.expect(body.meta.limit).to.eql(5);",
+                  "  pm.expect(body.meta.offset).to.eql(5);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mentions?limit=5&offset=5",
+              "host": ["{{baseUrl}}"],
+              "path": ["mentions"],
+              "query": [
+                { "key": "limit", "value": "5" },
+                { "key": "offset", "value": "5" }
+              ]
+            },
+            "description": "Compare the `data` ids returned here against 'List all' request's first 5 rows - no overlap, no gaps, thanks to the stable sort (published_at DESC NULLS LAST, id DESC)."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid limit (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mentions?limit=9999",
+              "host": ["{{baseUrl}}"],
+              "path": ["mentions"],
+              "query": [{ "key": "limit", "value": "9999" }]
+            },
+            "description": "limit is capped at 100 by the zod query schema. Anything above that is a validation error, not silently clamped."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Stats (GET /mentions/stats)",
+      "item": [
+        {
+          "name": "Group by source",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('counts add up to 13 total rows', () => {",
+                  "  const total = body.data.reduce((sum, r) => sum + r.count, 0);",
+                  "  pm.expect(total).to.eql(13);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mentions/stats?group_by=source",
+              "host": ["{{baseUrl}}"],
+              "path": ["mentions", "stats"],
+              "query": [{ "key": "group_by", "value": "source" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Group by day",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('1 row has no usable date (mkn-1201)', () => pm.expect(body.unknownDates).to.eql(1));",
+                  "pm.test('day buckets add up to 12', () => {",
+                  "  const total = body.data.reduce((sum, r) => sum + r.count, 0);",
+                  "  pm.expect(total).to.eql(12);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mentions/stats?group_by=day",
+              "host": ["{{baseUrl}}"],
+              "path": ["mentions", "stats"],
+              "query": [{ "key": "group_by", "value": "day" }]
+            },
+            "description": "Buckets by UTC calendar day. Rows with no parseable published_at are NOT silently dropped or mis-bucketed - they show up separately as unknownDates."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid group_by (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mentions/stats?group_by=author",
+              "host": ["{{baseUrl}}"],
+              "path": ["mentions", "stats"],
+              "query": [{ "key": "group_by", "value": "author" }]
+            },
+            "description": "Only 'source' and 'day' are accepted. Anything else, including a missing group_by, is a 400."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "GET / (static dashboard page)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('serves HTML', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/", "host": ["{{baseUrl}}"], "path": [""] }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
