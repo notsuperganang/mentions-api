@@ -47,9 +47,9 @@ export function normalizeSource(raw: string): string {
   return SOURCE_ALIASES[key] ?? trimmed;
 }
 
-const ISO_LIKE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?/;
-const HAS_TZ = /(Z|[+-]\d{2}:?\d{2})$/;
-const DMY = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+const ISO_LIKE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?/; //"2026-08-10T08:15:00Z" (pakai T) DAN "2026-08-10 08:20:00" (pakai spasi)
+const HAS_TZ = /(Z|[+-]\d{2}:?\d{2})$/; //Make sure to check if the string has a timezone offset or Zulu time indicator at the end
+const DMY = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/; //"D/M/YYYY" atau "DD/MM/YYYY"
 
 /**
  * Accepts every date shape seen in real ingestion output:
